@@ -1,7 +1,7 @@
 schema_version: 1
 
 context:
-  version: "1.62.0"
+  version: "1.63.0"
 
 package:
   name: broot
@@ -9,7 +9,7 @@ package:
 
 source:
   url: https://github.com/Canop/broot/archive/v${{ version }}.tar.gz
-  sha256: 7c3445a6eef45fe67fe2e1f4e0e1f9dca796237d6303615e31b07798cc1716ba
+  sha256: e3543b9946ec281a30168ff8e5781775b9d5a7be38741ea56bd5edf2a7f2480a
 
 build:
   number: 0
@@ -23,12 +23,15 @@ build:
       - if: unix
         then:
           - cargo auditable install --path=. --root="$PREFIX" --no-track --locked --bins --features=clipboard
-          # copy shell completion files and prebuilt man page
+          # Cargo 1.100 changed the build-script output layout under target.
+          - completion_file=$(find target -type f -name broot.bash)
+          - test -f "$completion_file" || { echo "Expected exactly one generated broot.bash under target" >&2; exit 1; }
+          - completion_dir="${completion_file%/*}"
           - mkdir -p "$PREFIX"/share/bash-completion/completions "$PREFIX"/share/fish/vendor_completions.d "$PREFIX"/share/zsh/site-functions "$PREFIX"/share/man/man1
-          - cp target/*/release/build/broot-*/out/broot.bash "$PREFIX"/share/bash-completion/completions/broot
-          - cp target/*/release/build/broot-*/out/broot.fish "$PREFIX"/share/fish/vendor_completions.d/broot.fish
-          - cp target/*/release/build/broot-*/out/_broot     "$PREFIX"/share/zsh/site-functions/_broot
-          - cp man/page                                      "$PREFIX"/share/man/man1/broot.1
+          - cp "$completion_dir/broot.bash" "$PREFIX"/share/bash-completion/completions/broot
+          - cp "$completion_dir/broot.fish" "$PREFIX"/share/fish/vendor_completions.d/broot.fish
+          - cp "$completion_dir/_broot" "$PREFIX"/share/zsh/site-functions/_broot
+          - cp man/page "$PREFIX"/share/man/man1/broot.1
       - if: target_platform == "win-arm64"
         then: cargo auditable install --path=. --root="%LIBRARY_PREFIX%" --no-track --locked --bins --features=clipboard --target aarch64-pc-windows-msvc
       - if: target_platform == "win-64"
@@ -40,10 +43,16 @@ build:
           - mkdir %LIBRARY_PREFIX%\share\fish\vendor_completions.d
           - mkdir %LIBRARY_PREFIX%\share\zsh\site-functions
           - mkdir %LIBRARY_PREFIX%\share\man\man1
-          - powershell -Command "Copy-Item -Path 'target\*\release\build\broot-*\out\broot.bash' -Destination '%LIBRARY_PREFIX%\share\bash-completion\completions\broot'"
-          - powershell -Command "Copy-Item -Path 'target\*\release\build\broot-*\out\broot.fish' -Destination '%LIBRARY_PREFIX%\share\fish\vendor_completions.d\broot.fish'"
-          - powershell -Command "Copy-Item -Path 'target\*\release\build\broot-*\out\_broot'     -Destination '%LIBRARY_PREFIX%\share\zsh\site-functions\_broot'"
-          - powershell -Command "Copy-Item -Path 'man\page'                                      -Destination '%LIBRARY_PREFIX%\share\man\man1\broot.1'"
+          - >-
+            powershell -NoProfile -Command
+            "$ErrorActionPreference = 'Stop';
+            $completion = @(Get-ChildItem -LiteralPath target -Filter broot.bash -File -Recurse);
+            if ($completion.Count -ne 1) { throw 'Expected exactly one generated broot.bash under target' };
+            $completionDir = $completion[0].DirectoryName;
+            Copy-Item -LiteralPath $completion[0].FullName -Destination '%LIBRARY_PREFIX%\share\bash-completion\completions\broot';
+            Copy-Item -LiteralPath (Join-Path $completionDir 'broot.fish') -Destination '%LIBRARY_PREFIX%\share\fish\vendor_completions.d\broot.fish';
+            Copy-Item -LiteralPath (Join-Path $completionDir '_broot') -Destination '%LIBRARY_PREFIX%\share\zsh\site-functions\_broot';
+            Copy-Item -LiteralPath 'man\page' -Destination '%LIBRARY_PREFIX%\share\man\man1\broot.1'"
       - cargo-bundle-licenses --format=yaml --output=./THIRDPARTY.yml
 
 requirements:
