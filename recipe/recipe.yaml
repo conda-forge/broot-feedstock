@@ -1,7 +1,7 @@
 schema_version: 1
 
 context:
-  version: "1.63.0"
+  version: "1.64.0"
 
 package:
   name: broot
@@ -9,7 +9,7 @@ package:
 
 source:
   url: https://github.com/Canop/broot/archive/v${{ version }}.tar.gz
-  sha256: e3543b9946ec281a30168ff8e5781775b9d5a7be38741ea56bd5edf2a7f2480a
+  sha256: bbe18883071cdef0e227768e89ff1c797450cd97449e02b007aab322ad3d9f44
 
 build:
   number: 0
